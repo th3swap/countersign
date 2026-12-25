@@ -37,7 +37,7 @@ The demo uses invented companies and a stand-in for Partner Central. Its agent m
 3. When the agent answers `requires_approval`, Countersign reads the current record through the Selling API and checks every proposed value.
 4. A wrong draft is rejected with a numbered list of corrections, at most twice. AWS's `tool_approval_response` carries the message, so the agent can fix its own draft.
 5. What remains waits on the review page. Each open question needs a tick, and approval needs a name.
-6. On approval, Countersign reads the record again. If someone changed it in the meantime, you are asked to look again. After the write it reads the record back and reports anything that did not land.
+6. On approval, Countersign reads the record again. If someone changed it in the meantime, you are asked to look again. After the write it reads the record back and reports anything that did not land. It also stores a fingerprint of AWS's own session history, which AWS deletes after 48 hours.
 
 ![Process](docs/process.svg)
 
@@ -90,7 +90,7 @@ Known gaps: "The Dublin office is live" reads as a finished launch, a budget app
 
 ```bash
 pip install -e ".[dev]"
-pytest                        # 65 tests, including the real tool server and signed HTTP requests
+pytest                        # 66 tests, including the real tool server and signed HTTP requests
 python bench/run.py           # planted mistakes
 python bench/hard.py fresh.yaml --show
 ```

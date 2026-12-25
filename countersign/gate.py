@@ -10,6 +10,7 @@ and the model-facing server (mcp_server.py) does not expose it.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sqlite3
 import threading
@@ -156,6 +157,7 @@ class Gate:
                 reason = comment.strip() or "A person rejected this change."
                 reply = self.agent.send([_answer(p, "reject", reason)], p["session"])
                 self._close(proposal, REJECTED, person, reason, text_of(reply))
+                self._fingerprint(p)
                 return self.get(proposal)
             if decision != "approve":
                 raise NotAllowed("Choose approve or reject.")
@@ -182,7 +184,18 @@ class Gate:
             problems = self._read_back(p, verdict)
             self._close(proposal, FAILED if problems else APPROVED, person, comment, "; ".join(problems) or "Written and read back.", log=False)
             self.ledger.add("gate", "read back", proposal, ok=not problems, problems=problems)
+            self._fingerprint(p)
             return self.get(proposal)
+
+    def _fingerprint(self, p: dict[str, Any]) -> None:
+        """Tie our record to AWS's own session history, which AWS deletes after 48 hours."""
+        try:
+            history = self.agent.session(p["session"])
+        except Exception as e:  # the decision stands even if the history cannot be read
+            self.ledger.add("gate", "no session history", p["id"], why=type(e).__name__)
+            return
+        digest = hashlib.sha256(json.dumps(history, sort_keys=True, default=str).encode()).hexdigest()
+        self.ledger.add("gate", "session history", p["id"], session=p["session"], events=history.get("eventCount"), sha256=digest)
 
     def _recheck(self, p: dict[str, Any], record: dict[str, Any]) -> Verdict:
         _, known, unknown = read_parameters(p["params"])

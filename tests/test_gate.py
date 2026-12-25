@@ -116,3 +116,14 @@ def test_record_breaks_when_edited(ask, gate):
     assert not ok and "breaks at line" in why
     gate.ledger.path.write_text("\n".join(text.splitlines()[1:]))
     assert not gate.ledger.verify()[0]
+
+
+def test_decision_is_tied_to_awss_session_history(ask, gate, monkeypatch, sim):
+    p = ask("O1000005").proposals[0]
+    gate.decide(p["id"], "approve", "Asha Rao")
+    last = gate.ledger.rows()[-1]
+    assert last["event"] == "session history" and last["data"]["session"] == p["session"] and len(last["data"]["sha256"]) == 64
+    q = ask("O1000002").proposals[0]
+    monkeypatch.setattr(sim, "session", lambda s: 1 / 0)
+    assert gate.decide(q["id"], "approve", "Asha Rao")["state"] == "approved"
+    assert gate.ledger.rows()[-1]["event"] == "no session history"
