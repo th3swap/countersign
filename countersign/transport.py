@@ -160,28 +160,56 @@ class HttpAgent:
         return result
 
 
-def unwrap(result: dict[str, Any]) -> dict[str, Any]:
-    """Return {sessionId, status, content} whether or not the server nested them.
+# The Tools Reference writes "complete". AWS's own sample client (aws-samples/partner-crm-integration-samples,
+# mcpService.js) shows servers that answer "COMPLETED" and put text in ASSISTANT_RESPONSE blocks. Accept both.
+_STATUS = {"complete": "complete", "completed": "complete", "success": "complete", "requires_approval": "requires_approval",
+           "error": "error", "failed": "error"}
 
-    The documented examples put sessionId and status beside content. Some MCP
-    servers instead send the whole object as JSON inside one text block.
+
+def _parsed(value: Any) -> Any:
+    """Some server builds send tool input as a JSON string."""
+    if isinstance(value, str) and value.lstrip()[:1] in ("{", "["):
+        try:
+            return json.loads(value)
+        except ValueError:
+            pass
+    return value
+
+
+def _first(block: dict[str, Any], *names: str) -> Any:
+    """Look for a value on the block itself, then inside its content."""
+    inner = block.get("content") if isinstance(block.get("content"), dict) else {}
+    return next((d[n] for d in (block, inner) for n in names if d.get(n) is not None), None)
+
+
+def _block(block: dict[str, Any]) -> dict[str, Any]:
+    kind = str(block.get("type", ""))
+    if kind == "ASSISTANT_RESPONSE":
+        return {"type": "text", "text": str(_first(block, "text") or "")}
+    if kind.lower() == "tool_approval_request":
+        shown = _parsed(_first(block, "parameters", "input", "arguments"))
+        return {"type": "tool_approval_request", "toolUseId": _first(block, "toolUseId", "tool_use_id", "id"),
+                "toolName": _first(block, "toolName", "tool_name", "name") or "",
+                "parameters": shown if isinstance(shown, dict) else {} if shown is None else {"parameters": shown}}
+    return block
+
+
+def unwrap(result: dict[str, Any]) -> dict[str, Any]:
+    """Return {sessionId, status, content} in the documented shape, whichever shape the server used.
+
+    The Tools Reference puts sessionId and status beside content. AWS's sample client expects
+    the whole object as JSON inside one text block. A streamed answer puts them under _meta.
     """
     if "status" not in result:
         for block in result.get("content", []):
-            if block.get("type") == "text" and block.get("text", "").lstrip().startswith("{"):
-                try:
-                    inner = json.loads(block["text"])
-                except ValueError:
-                    continue
-                if isinstance(inner, dict) and "content" in inner:
-                    return unwrap({**result, **inner})
+            if block.get("type") == "text" and isinstance(inner := _parsed(block.get("text", "")), dict) and ("content" in inner or "status" in inner):
+                return unwrap({**result, "content": [], **inner})
     meta = result.get("_meta") or {}
-    waiting = any(b.get("type") == "tool_approval_request" for b in result.get("content", []))
-    return {
-        "sessionId": result.get("sessionId") or meta.get("sessionId"),
-        "status": result.get("status") or ("requires_approval" if waiting else "error" if result.get("isError") else "complete"),
-        "content": result.get("content", []),
-    }
+    content = [_block(b) for b in result.get("content") or [] if isinstance(b, dict)]
+    asks = [b for b in content if b.get("type") == "tool_approval_request"]
+    said = str(result.get("status") or meta.get("finalState") or "").lower()
+    status = "requires_approval" if asks else "error" if result.get("isError") else _STATUS.get(said, said or "complete")
+    return {"sessionId": result.get("sessionId") or meta.get("sessionId"), "status": status, "content": content}
 
 
 def text_of(reply: dict[str, Any]) -> str:

@@ -22,8 +22,8 @@ from typing import Any
 from .fields import FIELDS, flatten_opportunity, read_parameters, same_value, show
 from .ledger import Ledger
 from .records import Records
-from .rules import Change, Rules, Source, Verdict, message_for_agent
-from .transport import Agent, text_of
+from .rules import ASK, Change, Finding, Rules, Source, Verdict, message_for_agent
+from .transport import Agent, AgentError, text_of
 
 SESSION_HOURS = 48  # Partner Central agent sessions expire 48 hours after they start.
 
@@ -86,6 +86,8 @@ class Gate:
         sent_back = 0
         while reply["status"] == "requires_approval":
             asks = [b for b in reply["content"] if b.get("type") == "tool_approval_request"]
+            if not asks or not all(a.get("toolUseId") for a in asks):
+                raise AgentError(-32600, "The agent asked for an approval in a form Countersign cannot read, so nothing was approved")
             answers = []
             for ask in asks:
                 row, verdict = self._judge(ask, reply["sessionId"], request, sources, opportunity, sent_back)
@@ -115,6 +117,7 @@ class Gate:
         record = flatten_opportunity(self.records.get(opp)) if opp else {}
         changes = [Change(k, record.get(k), v) for k, v in known.items() if not same_value(k, record.get(k), v)]
         verdict = self.rules.check(record, changes, sources, unmapped=unknown, today=self.today, pushes=self._pushes(opp), creating=not opp)
+        _flag_empty(verdict, ask.get("toolName", ""))
         with self._lock:
             cur = self._db.execute(
                 """insert into proposals(created,state,opportunity,company,session,tool_use,tool,params,verdict,unmapped,sources,request,round,seen_modified)
@@ -200,8 +203,10 @@ class Gate:
     def _recheck(self, p: dict[str, Any], record: dict[str, Any]) -> Verdict:
         _, known, unknown = read_parameters(p["params"])
         changes = [Change(k, record.get(k), v) for k, v in known.items() if not same_value(k, record.get(k), v)]
-        return self.rules.check(record, changes, [Source(**s) for s in p["sources"]], unmapped=unknown, today=self.today,
-                                pushes=self._pushes(p["opportunity"]), creating=not p["opportunity"])
+        verdict = self.rules.check(record, changes, [Source(**s) for s in p["sources"]], unmapped=unknown, today=self.today,
+                                   pushes=self._pushes(p["opportunity"]), creating=not p["opportunity"])
+        _flag_empty(verdict, p["tool"])
+        return verdict
 
     def _read_back(self, p: dict[str, Any], verdict: Verdict) -> list[str]:
         if not p["opportunity"]:
@@ -239,6 +244,14 @@ class Gate:
         self._update(proposal, state=state, decided_by=person, decided_at=_now(), comment=comment, result=result)
         if log:
             self.ledger.add(person, state, proposal, comment=comment)
+
+
+def _flag_empty(verdict: Verdict, tool: str) -> None:
+    """A request that shows nothing to compare must not look like a clean change."""
+    if not verdict.changes and not verdict.findings:
+        verdict.findings.append(Finding(
+            "map.no_values", ASK, None,
+            f"The agent asks to run “{tool or 'a tool'}” and shows no new value, so there is nothing to compare with your notes.", ""))
 
 
 def _answer(p: dict[str, Any], decision: str, message: str = "") -> dict[str, Any]:

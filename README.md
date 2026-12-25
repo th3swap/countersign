@@ -85,6 +85,7 @@ Known gaps: "The Dublin office is live" reads as a finished launch, a budget app
 ## Limits
 
 - Tested against a stand-in and against AWS's published request model, **not yet against a live Partner Central account**.
+- AWS publishes two forms of the agent's replies, one in its [Tools Reference](https://docs.aws.amazon.com/partner-central/latest/developer-guide/mcp-tools-reference.html) and one in its [sample client](https://github.com/aws-samples/partner-crm-integration-samples). Countersign reads both, in tests only. Which one the live agent sends is not confirmed.
 - The agent's parameter names are documented by example only. A name Countersign does not know is shown to you as unchecked and is never dropped.
 - The gate checks proposals against your notes. If the notes are wrong, the proposal will be too.
 - The review page runs on your computer only. There is no shared queue for a team yet.
@@ -93,7 +94,7 @@ Known gaps: "The Dublin office is live" reads as a finished launch, a budget app
 
 ```bash
 pip install -e ".[dev]"
-pytest                        # 66 tests, including the real tool server and signed HTTP requests
+pytest                        # 78 tests, including the real tool server and signed HTTP requests
 python bench/run.py           # planted mistakes
 python bench/hard.py fresh.yaml --show
 ```
