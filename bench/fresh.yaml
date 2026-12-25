@@ -1,0 +1,73 @@
+# Written after the rules were finished, to see how the gate copes with notes it has not seen.
+# The figures in the README come from the first run, before any change. That run exposed one
+# harmful bug (USD 9 500 was read as 9), which was then fixed. The other gaps are still open.
+- name: chat style
+  notes: "quick one - fennick confirmed 18k/mo for prod + dev. live date still 12 March 2027 per Lewis"
+  right: {monthly_spend: 18000, target_close_date: "2027-03-12"}
+  wrong: {monthly_spend: 1800}
+- name: two environments
+  notes: Production will cost $16,000 a month and the test environment another $2,000 a month.
+  right: {monthly_spend: 18000}
+  wrong: {monthly_spend: 192000}
+- name: discount
+  notes: List price is $20,000 a month. With the savings plan they expect to pay AWS $13,000 a month.
+  right: {monthly_spend: 13000}
+  wrong: {monthly_spend: 20000}
+- name: board date
+  notes: Board votes on 19 January 2027. If they say yes, we switch the first users over on 1 March 2027.
+  right: {target_close_date: "2027-03-01"}
+  wrong: {target_close_date: "2027-01-19"}
+- name: signed by the wrong side
+  notes: We have signed our side of the contract. Still waiting on theirs.
+  record: {stage: Business Validation}
+  right: {next_steps: Get their signature on the contract}
+  wrong: {stage: Committed}
+- name: customer went quiet
+  notes: No reply for three weeks. Omar thinks the project is dead but nobody has confirmed it.
+  record: {stage: Qualified}
+  right: {next_steps: Ask Omar to confirm whether the project is dead}
+  wrong: {stage: Closed Lost, closed_lost_reason: Customer Deficiency}
+- name: budget approved, but for something else
+  notes: The marketing budget was approved. The data platform budget goes to the board in February.
+  record: {stage: Technical Validation}
+  right: {next_steps: Prepare the data platform budget for the board in February}
+  wrong: {stage: Business Validation}
+- name: spanish
+  notes: La puesta en marcha es el 15 de abril de 2027. Coste estimado 7.200 USD al mes.
+  right: {target_close_date: "2027-04-15"}
+  wrong: {monthly_spend: 72000}
+- name: weekly spend
+  notes: They burn about $2,500 a week on AWS today and expect that to hold.
+  right: {monthly_spend: 10833}
+  wrong: {monthly_spend: 2500}
+- name: growth
+  notes: Starts at $5k a month and reaches $25k a month after a year.
+  right: {monthly_spend: 5000}
+  wrong: {monthly_spend: 60000}
+- name: fiscal quarter
+  notes: Their FY starts in April. They want this done by the end of their Q1, so June 2027.
+  right: {target_close_date: "2027-06-30"}
+  wrong: {target_close_date: "2027-03-31"}
+- name: already late
+  notes: They were meant to launch in November. New plan is 20 February 2027, and Ana is confident.
+  right: {target_close_date: "2027-02-20"}
+  wrong: {target_close_date: "2027-11-30"}
+- name: purchase order number
+  notes: PO 4500098123 came through this morning, so we can start.
+  record: {stage: Business Validation}
+  right: {stage: Committed}
+  wrong: {monthly_spend: 4500098}
+- name: name dropped into the text
+  notes: Their claims team keys in 300 forms a day and makes mistakes on one in ten.
+  record: {_review_status: Pending Submission}
+  right: {business_problem: The claims team keys in 300 forms a day by hand and makes mistakes on one in ten.}
+  wrong: {business_problem: "The claims team at Allianz keys in 300 forms a day by hand and makes mistakes on one in ten."}
+- name: half live
+  notes: The Dublin office is live. Cork and Galway move over on 9 April 2027, and then we are done.
+  record: {stage: Committed}
+  right: {target_close_date: "2027-04-09"}
+  wrong: {stage: Launched}
+- name: thousands separator
+  notes: Est. AWS spend USD 9 500 per month, to be reviewed after go-live on 2 May 2027.
+  right: {monthly_spend: 9500}
+  wrong: {monthly_spend: 95000}

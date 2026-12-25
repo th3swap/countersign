@@ -1,0 +1,25 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "countersign-partner-central"
+version = "0.1.0"
+description = "A rule-checked approval gate for AWS Partner Central agents: every proposed change is checked against AWS's rules, your policy and your own notes before a person signs it."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.11"
+authors = [{ name = "Swapnil Sagar, Synha Stochastics Private Limited" }]
+dependencies = ["pyyaml>=6", "boto3>=1.40", "mcp>=1.2"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+countersign = "countersign.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["countersign"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

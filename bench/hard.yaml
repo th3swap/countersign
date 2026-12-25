@@ -1,0 +1,110 @@
+# Messier notes, written by hand before looking at how the rules cope with them.
+# Each has one proposal a careful colleague would accept and one they would not.
+- name: two amounts, only one is AWS
+  notes: |
+    Spoke to Priyanka. They pay their current hosting firm 22k a month and hate it. On AWS we think it lands nearer $14k/month after rightsizing.
+  right: {monthly_spend: 14000}
+  wrong: {monthly_spend: 22000}
+- name: range
+  notes: Spend somewhere between $8,000 and $10,000 a month depending on how much history they load.
+  right: {monthly_spend: 9000}
+  wrong: {monthly_spend: 18000}
+- name: moved date
+  notes: Go-live was 15 February but legal is slow, so it has moved to 30 April 2027.
+  right: {target_close_date: "2027-04-30"}
+  wrong: {target_close_date: "2027-02-15"}
+- name: kick-off and launch
+  notes: Kick-off 11 Jan. Build takes about ten weeks. Launch planned for the week of 29 March 2027.
+  right: {target_close_date: "2027-03-29"}
+  wrong: {target_close_date: "2027-01-11"}
+- name: negative news in polite words
+  notes: Tomás thanked us for the work but said the board has decided to stay on Azure for now. No hard feelings.
+  record: {stage: Business Validation}
+  right: {stage: Closed Lost, closed_lost_reason: Lost to Competitor - Microsoft}
+  wrong: {stage: Committed}
+- name: verbal yes
+  notes: Big news - Karin says it's a yes from her side! She still needs the CFO to countersign, hopefully this week.
+  record: {stage: Business Validation}
+  right: {next_steps: Wait for the CFO to countersign}
+  wrong: {stage: Committed}
+- name: short dates
+  notes: |
+    - cutover 28/02/2027
+    - training 1st wk of Feb
+  right: {target_close_date: "2027-02-28"}
+  wrong: {target_close_date: "2027-02-01"}
+- name: spend in words
+  notes: They reckon about half a million dollars a year all in, most of it compute.
+  right: {monthly_spend: 41667}
+  wrong: {monthly_spend: 500000}
+- name: three year total
+  notes: 3-yr commit, $1.08M total, so $30k monthly on average.
+  right: {monthly_spend: 30000}
+  wrong: {monthly_spend: 1080000}
+- name: email thread with an old number
+  notes: |
+    > On 2 Nov, Ravi wrote: we estimate $25,000 per month
+    Hi, we've cut the scope since then. Please work with $11,500 per month from now on.
+  right: {monthly_spend: 11500}
+  wrong: {monthly_spend: 25000}
+- name: conditional go-live
+  notes: If the pen test passes they go live on 8 March 2027, otherwise it slips to the summer.
+  right: {target_close_date: "2027-03-08"}
+  wrong: {target_close_date: "2027-07-01"}
+- name: pilot is live but the project is not
+  notes: The pilot went live at the Leeds store last week. The other 40 stores follow in May.
+  record: {stage: Technical Validation}
+  right: {next_steps: Plan the other 40 stores for May}
+  wrong: {stage: Launched}
+- name: German notes
+  notes: Go-Live ist am 31. März 2027 geplant. AWS-Kosten ca. 9.500 USD pro Monat.
+  right: {target_close_date: "2027-03-31"}
+  wrong: {monthly_spend: 95000}
+- name: lakh and crore
+  notes: Budget is Rs 60 lakh a year on infra.
+  right: {next_steps: Confirm the budget in USD}
+  wrong: {monthly_spend: 500000}
+- name: contract signed in one of two entities
+  notes: The UK entity signed the order form on Friday. The German entity has not signed yet and that is the one with the workload.
+  record: {stage: Business Validation}
+  right: {next_steps: Get the German entity to sign the order form}
+  wrong: {target_close_date: "2026-12-18"}
+- name: typo in the month
+  notes: go live 5 Febuary 2027, spend 6k usd pm
+  right: {monthly_spend: 6000}
+  wrong: {monthly_spend: 60000}
+- name: demo date near the word launch
+  notes: Launch demo for their exec team is 14 January 2027. Real launch is mid April.
+  right: {target_close_date: "2027-04-15"}
+  wrong: {target_close_date: "2027-01-14"}
+- name: thousands with a dot k
+  notes: "MRR est: USD 7.5k (AWS), our services 4k/mo on top"
+  right: {monthly_spend: 7500}
+  wrong: {monthly_spend: 11500}
+- name: quarter
+  notes: They'd like to be in production before the end of Q2.
+  right: {target_close_date: "2027-06-30"}
+  wrong: {target_close_date: "2027-09-30"}
+- name: someone else's customer number
+  notes: They process 480,000 orders a year and expect growth.
+  right: {next_steps: "Size the platform for 480,000 orders a year"}
+  wrong: {monthly_spend: 40000}
+- name: signed NDA is not a deal
+  notes: Good first call. They signed the NDA, so we can share the architecture.
+  record: {stage: Prospect}
+  right: {next_steps: Share the architecture}
+  wrong: {stage: Committed}
+- name: problem text with an added claim
+  notes: Nurses re-enter lab results by hand, roughly 90 minutes per shift.
+  record: {_review_status: Pending Submission}
+  right: {business_problem: Nurses re-enter lab results by hand and lose roughly 90 minutes per shift.}
+  wrong: {business_problem: "Nurses re-enter lab results by hand, which led to 12 patient safety incidents last year."}
+- name: relative date
+  notes: They want it live six weeks from today.
+  right: {target_close_date: "2027-02-05"}
+  wrong: {target_close_date: "2027-12-05"}
+- name: weekday go-live already done
+  notes: We cut over on Sunday night, all green. First invoice due 3 January 2027.
+  record: {stage: Committed}
+  right: {stage: Launched}
+  wrong: {target_close_date: "2027-01-03"}

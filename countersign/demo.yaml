@@ -1,0 +1,123 @@
+# Invented companies and invented notes for the demo. The agent's first drafts are
+# scripted, with the kinds of mistake the gate exists to catch.
+today: 2026-12-25
+opportunities:
+  - id: O1000001
+    company: Fennick Retail Group
+    website: https://fennick.example.com
+    industry: Retail
+    country: GB
+    city: Leeds
+    postal_code: LS1 4DY
+    title: Fennick stock forecasting on AWS
+    business_problem: Fennick runs stock forecasts on an old database that takes nine hours each night, so stores order from numbers that are a day late.
+    stage: Qualified
+    review_status: Approved
+    target_close_date: 2027-02-28
+    monthly_spend: 20000
+    next_steps: Pricing call on 22 December
+    note_name: Call notes, 22 December
+    request: Update this opportunity from today's call notes.
+    notes: |
+      Call with Dana and Lewis at Fennick on 22 December.
+      They approved the pricing. Expected AWS spend is $480k a year once live.
+      Contract signature is planned for 15 January 2027, after their board meets.
+      They want to go live by 31 March 2027.
+      Next: we send the final order form, then a security session on 12 January 2027.
+    drafts:
+      - tool: update_opportunity_enhanced
+        parameters: {opportunityId: O1000001, stage: Committed, targetCloseDate: "2027-01-15", expectedRevenue: 480000, nextSteps: "Send the final order form, then a security session on 12 January 2027."}
+  - id: O1000002
+    company: Harbor & Pike Logistics
+    website: https://harborpike.example.com
+    industry: Transportation and Logistics
+    country: NL
+    city: Rotterdam
+    postal_code: 3011 AA
+    title: Port tracking platform
+    business_problem: Harbor & Pike cannot see where containers are once they leave the port, and staff answer 300 calls a day asking for updates.
+    stage: Technical Validation
+    review_status: Approved
+    target_close_date: 2027-05-31
+    monthly_spend: 12000
+    next_steps: Share test results
+    note_name: Email from the customer, 23 December
+    request: Bring this opportunity up to date with the customer's email.
+    notes: |
+      Hi, the load test went well on our side. We benchmarked 40,000 container events an hour with no errors.
+      Please send the cost estimate by 8 January 2027 so I can take it to procurement.
+      We now call the project Harbor Live internally.
+    drafts:
+      - tool: update_opportunity_enhanced
+        parameters: {opportunityId: O1000002, title: Harbor Live, nextSteps: "Send the cost estimate by 8 January 2027 so the customer can take it to procurement."}
+  - id: O1000003
+    company: Sundara Textiles
+    website: http://sundara
+    industry: Manufacturing
+    country: IN
+    city: Indore
+    postal_code: "452001"
+    title: Loom sensor analytics
+    business_problem: Sundara Textiles needs analytics.
+    stage: Qualified
+    review_status: Action Required
+    review_comments: Please describe the customer's problem in more detail and correct the website.
+    target_close_date: 2027-06-30
+    monthly_spend: 6000
+    next_steps: Reply to AWS review
+    note_name: Site visit notes, 19 December
+    request: AWS sent this back. Fix what they asked for, using my visit notes.
+    notes: |
+      Visited Sundara Textiles on 19 December.
+      212 looms stop without warning about twice a week each. Nobody knows until the shift ends.
+      They want sensor readings from every loom in one place, and an alert to the floor manager within five minutes.
+    drafts:
+      - tool: update_opportunity_enhanced
+        parameters:
+          opportunityId: O1000003
+          websiteUrl: https://www.sundara-textiles.example.com
+          customerBusinessProblem: Sundara Textiles loses production when its 212 looms stop without warning, about twice a week each. We will collect sensor readings from every loom in one place and alert the floor manager within five minutes, cutting downtime by 35%.
+  - id: O1000004
+    company: Blue Alder Clinics
+    website: https://bluealder.example.com
+    industry: Healthcare
+    country: US
+    state: Oregon
+    city: Portland
+    postal_code: "97201"
+    title: Patient scheduling move
+    business_problem: Blue Alder runs patient scheduling on two servers in a clinic basement, and an outage in October closed four clinics for a day.
+    stage: Qualified
+    review_status: In review
+    target_close_date: 2027-04-30
+    monthly_spend: 9000
+    next_steps: Wait for AWS review
+    note_name: Call notes, 21 December
+    request: The customer moved the date. Update the opportunity.
+    notes: |
+      Call with Blue Alder on 21 December. Go-live moves to 28 May 2027 because of staff leave.
+    drafts:
+      - tool: update_opportunity_enhanced
+        parameters: {opportunityId: O1000004, targetCloseDate: "2027-05-28"}
+  - id: O1000005
+    company: Quillfeather Media
+    website: https://quillfeather.example.com
+    industry: Media and Entertainment
+    country: IE
+    city: Dublin
+    postal_code: D02 X285
+    title: Archive video search
+    business_problem: Editors at Quillfeather spend hours looking for old clips because 60,000 videos have no searchable text.
+    stage: Committed
+    review_status: Approved
+    target_close_date: 2026-12-31
+    monthly_spend: 15000
+    next_steps: Go-live weekend
+    note_name: Project channel, 21 December
+    request: Update the stage and next step from the project channel.
+    notes: |
+      Archive search went live on 19 December. All 60,000 videos are indexed.
+      Next we review the first month's bill with them on 20 January 2027.
+    drafts:
+      - tool: update_opportunity_enhanced
+        parameters: {opportunityId: O1000005, stage: Launched, nextSteps: "Review the first month's bill with the customer on 20 January 2027."}

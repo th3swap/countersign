@@ -1,0 +1,20 @@
+# Your own limits. Copy this file, change the numbers and pass it with --policy.
+name: starter-policy
+version: 1
+spend_change:
+  ask_above_percent: 50
+  approver: finance lead
+close_date:
+  ask_if_moved_more_than_days: 90
+  ask_after_pushes: 2
+  approver: sales lead
+stage:
+  ask_on_skip: true
+  ask_on_step_back: true
+  approver: sales lead
+free_text:
+  # Partner Central is shared with AWS. Personal contact details and keys do not belong in free text.
+  block_personal_data: true
+agent:
+  # How often the gate may send one proposal back before a person looks at it.
+  max_send_backs: 2

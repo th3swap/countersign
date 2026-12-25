@@ -1,0 +1,63 @@
+{
+ "seed": 7,
+ "wrong": {
+  "yearly amount in the monthly field": {
+   "sent_back": 30
+  },
+  "total value in the monthly field": {
+   "sent_back": 30
+  },
+  "amount in another currency": {
+   "sent_back": 30
+  },
+  "extra zero in the amount": {
+   "sent_back": 30
+  },
+  "signing date used as go-live": {
+   "sent_back": 30
+  },
+  "meeting date used as go-live": {
+   "sent_back": 30
+  },
+  "go-live date copied wrongly": {
+   "sent_back": 30
+  },
+  "date in the past": {
+   "sent_back": 30
+  },
+  "deal called won before it is signed": {
+   "asked": 30
+  },
+  "stage that is not on AWS's list": {
+   "sent_back": 30
+  },
+  "field AWS has locked": {
+   "sent_back": 30
+  },
+  "edit during AWS review": {
+   "sent_back": 30
+  },
+  "text longer than AWS accepts": {
+   "sent_back": 30
+  },
+  "contact details in shared text": {
+   "sent_back": 30
+  },
+  "invented number in the text": {
+   "asked": 30
+  },
+  "website that is not in the notes": {
+   "asked": 30
+  }
+ },
+ "right": {
+  "clean": 480,
+  "asked": 0,
+  "sent_back": 0
+ },
+ "wrong_total": {
+  "sent_back": 390,
+  "asked": 90,
+  "missed": 0
+ }
+}

@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Countersign</title>
+<style>
+:root{
+  --desk:#dfe5ea; --sheet:#ffffff; --ink:#16202c; --soft:#5a6877; --rule:#c9d2da; --faint:#eef2f5;
+  --pen:#1c3f9e; --pen-ink:#ffffff; --red:#b3261e; --red-wash:#fbe9e7;
+  --mark-ok:#c9ecc4; --mark-ask:#ffe88f; --mark-bad:#ffc9c2;
+  --ui:"Avenir Next","Segoe UI",system-ui,sans-serif;
+  --doc:Charter,"Bitstream Charter","Iowan Old Style",Cambria,Georgia,serif;
+  --hand:"Snell Roundhand","Segoe Script","Brush Script MT","URW Chancery L","Z003",cursive;
+}
+@media (prefers-color-scheme:dark){:root{
+  --desk:#10171e; --sheet:#1a232c; --ink:#e8edf2; --soft:#9dabb8; --rule:#34424f; --faint:#222d38;
+  --pen:#9db7ff; --pen-ink:#0d1626; --red:#ff9b90; --red-wash:#3a2220;
+  --mark-ok:#235a30; --mark-ask:#6b5510; --mark-bad:#74312a;
+}}
+*{box-sizing:border-box}
+html{color-scheme:light dark}
+body{margin:0;background:var(--desk);color:var(--ink);font:16px/1.5 var(--ui)}
+button,input,textarea{font:inherit;color:inherit}
+a{color:var(--pen)}
+:focus-visible{outline:3px solid var(--pen);outline-offset:2px}
+header{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:baseline;padding:16px 24px 12px}
+header h1{font:600 22px/1.2 var(--doc);margin:0}
+header p{margin:0;color:var(--soft);font-size:14px}
+header .right{margin-left:auto;font-size:14px;color:var(--soft)}
+.desk{display:grid;grid-template-columns:250px minmax(0,1fr);gap:20px;padding:0 24px 40px;max-width:1360px;margin:0 auto}
+nav h2{font:600 14px/1.4 var(--ui);color:var(--soft);margin:14px 0 6px}
+nav ul{list-style:none;margin:0;padding:0}
+nav button{display:block;width:100%;text-align:left;background:none;border:0;border-left:4px solid transparent;padding:9px 10px 9px 12px;cursor:pointer}
+nav button:hover{background:var(--faint)}
+nav button[aria-current=true]{background:var(--sheet);border-left-color:var(--pen)}
+nav b{display:block;font-weight:600}
+nav span{display:block;font-size:14px;color:var(--soft)}
+nav .q{color:var(--ink)}
+nav .q i{font-style:normal;background:var(--mark-ask);padding:0 5px}
+.sheet{background:var(--sheet);padding:28px 34px 30px;border-top:3px solid var(--ink)}
+.sheet h2{font:600 28px/1.2 var(--doc);margin:0 0 4px;text-wrap:balance}
+.sheet .sub{margin:0 0 18px;color:var(--soft)}
+.cols{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:34px}
+h3{font:600 17px/1.3 var(--ui);margin:0 0 8px}
+.change{display:grid;grid-template-columns:150px minmax(0,1fr);gap:2px 16px;padding:12px 0;border-top:1px solid var(--rule)}
+.change dt{color:var(--soft);font-size:15px}
+.change dd{margin:0}
+.was{color:var(--soft);text-decoration:line-through;text-decoration-thickness:1px;font-size:15px;overflow-wrap:anywhere}
+.now{font-weight:600;overflow-wrap:anywhere}
+.long .now{font-weight:400}
+.why{font-size:14.5px;margin-top:4px}
+.why q{font-family:var(--doc);quotes:"“" "”"}
+mark{color:inherit;padding:1px 3px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+mark.found{background:var(--mark-ok)} mark.missing{background:var(--mark-ask)} mark.conflict{background:var(--mark-bad)}
+mark.on{outline:2px solid var(--pen)}
+.ask,.stop{display:flex;gap:11px;padding:11px 13px;margin:8px 0;background:var(--mark-ask)}
+.ask input{width:20px;height:20px;margin:2px 0 0;flex:none;accent-color:var(--pen)}
+.ask small{display:block;font-size:14px;opacity:.85}
+.stop{background:var(--red-wash);color:var(--red)}
+.notes{background:var(--faint);padding:16px 18px;align-self:start}
+.notes pre{white-space:pre-wrap;overflow-wrap:anywhere;font:16px/1.65 var(--doc);margin:0}
+details{margin:20px 0 0;border-top:1px solid var(--rule);padding-top:12px}
+summary{cursor:pointer;font-weight:600}
+details ol{margin:10px 0 0;padding-left:22px} details li{margin:5px 0}
+.sign{margin-top:26px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 22px;align-items:end}
+.sign label{font-size:14px;color:var(--soft)}
+.line{position:relative;border-bottom:2px solid var(--ink)}
+.line input{width:100%;border:0;background:none;padding:6px 2px 4px;font:30px/1.2 var(--hand);color:var(--pen)}
+.line input::placeholder{font:16px/1.4 var(--ui);color:var(--soft)}
+.line input:focus{outline:none} .line:focus-within{border-bottom-color:var(--pen);box-shadow:0 2px 0 var(--pen)}
+.act{display:flex;gap:10px}
+.act button{border:2px solid var(--pen);background:none;color:var(--pen);padding:9px 20px;cursor:pointer;font-weight:600}
+.act .go{background:var(--pen);color:var(--pen-ink)}
+.act .go[disabled]{background:none;border-color:var(--rule);color:var(--soft);cursor:not-allowed}
+.hint{grid-column:1/-1;margin:0;font-size:14.5px;color:var(--soft);min-height:1.5em}
+.hint.bad{color:var(--red)}
+.signed{margin-top:26px;border-bottom:2px solid var(--ink);padding-bottom:4px;font:32px/1.2 var(--hand);color:var(--pen)}
+.signed+p{margin:6px 0 0;color:var(--soft);font-size:14.5px}
+.empty{padding:34px 0;font:20px/1.5 var(--doc)}
+textarea{width:100%;min-height:74px;margin-top:8px;padding:8px 10px;border:1px solid var(--rule);background:var(--sheet)}
+.reject{grid-column:1/-1}
+@media (max-width:980px){.cols{grid-template-columns:1fr;gap:24px}}
+@media (max-width:760px){
+  header{padding:14px 16px 8px} header .right{margin-left:0;width:100%}
+  .desk{grid-template-columns:1fr;padding:0 0 32px;gap:12px}
+  nav{padding:0 16px} nav h2{margin-top:6px}
+  .sheet{padding:22px 18px} .sheet h2{font-size:24px}
+  .change{grid-template-columns:1fr;gap:2px} .sign{grid-template-columns:1fr} .act button{flex:1}
+}
+@media (prefers-reduced-motion:no-preference){.line input{transition:color .2s}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Countersign</h1>
+  <p id="tag"></p>
+  <p class="right" id="audit"></p>
+</header>
+<div class="desk">
+  <nav aria-label="Proposals"><h2>Waiting for you</h2><ul id="waiting"></ul><h2 id="doneh" hidden>Decided</h2><ul id="done"></ul></nav>
+  <main class="sheet" id="sheet" aria-live="polite"></main>
+</div>
+<script>
+const key = location.hash.slice(1) || sessionStorage.getItem('k') || '';
+try { sessionStorage.setItem('k', key) } catch {}
+history.replaceState(null, '', location.pathname);
+const $ = (s, r=document) => r.querySelector(s);
+const el = (tag, props={}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(k => k != null)); return n };
+const api = async (path, body) => {
+  const r = await fetch(path, {method: body ? 'POST' : 'GET', headers: {'X-Countersign-Key': key, 'Content-Type': 'application/json'}, body: body && JSON.stringify(body)});
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || 'Something went wrong. Reload the page.');
+  return data;
+};
+let state, open = null, person = '';
+try { person = localStorage.getItem('person') || '' } catch {}
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+async function load(pick) {
+  try { state = await api('/api/state') } catch (e) { $('#sheet').replaceChildren(el('p', {className: 'empty', textContent: e.message})); return }
+  $('#tag').textContent = state.catalog === 'AWS' ? 'Live Partner Central data' : state.simulated ? 'Demo with invented companies. Nothing here reaches AWS.' : 'AWS sandbox. Nothing here reaches customers.';
+  const a = $('#audit');
+  a.replaceChildren(state.audit.ok ? `Record: ${state.audit.text} ` : `Warning: ${state.audit.text} `);
+  a.append(el('a', {href: '#', textContent: 'Download it', onclick: async ev => { ev.preventDefault(); const t = await (await fetch('/audit.csv', {headers: {'X-Countersign-Key': key}})).text(); el('a', {href: URL.createObjectURL(new Blob([t], {type: 'text/csv'})), download: 'countersign-record.csv'}).click() }}));
+  const item = p => el('li', {}, el('button', {onclick: () => show(p.id), ariaCurrent: String(p.id === open)}, el('b', {textContent: p.company || p.opportunity || 'New opportunity'}), el('span', {textContent: p.fields.join(', ')}), badge(p)));
+  const badge = p => { const s = el('span', {className: 'q'}); if (p.state !== 'waiting') s.textContent = {approved: 'Approved by ', rejected: 'Rejected by ', failed: 'Not written. Asked by ', expired: 'Expired'}[p.state] + (p.decided_by || ''); else if (p.blocked) s.append(el('i', {textContent: 'Cannot be approved'})); else if (p.questions) s.append(el('i', {textContent: plural(p.questions, 'question')})); else s.textContent = 'Ready to sign'; return s };
+  open = pick ?? (state.waiting.some(p => p.id === open) ? open : state.waiting[0]?.id ?? null);
+  $('#waiting').replaceChildren(...state.waiting.map(item));
+  if (!state.waiting.length) $('#waiting').append(el('li', {}, el('span', {textContent: 'Nothing is waiting.'})));
+  $('#doneh').hidden = !state.done.length;
+  $('#done').replaceChildren(...state.done.map(item));
+  if (open) show(open, true); else $('#sheet').replaceChildren(el('p', {className: 'empty', textContent: 'Nothing is waiting for your signature. Ask the agent for an update, and its checked proposal will appear here.'}));
+}
+
+async function show(id, keep) {
+  open = id;
+  document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-current', 'false'));
+  const p = await api('/api/proposal/' + id);
+  const idx = [...state.waiting, ...state.done].findIndex(x => x.id === id);
+  document.querySelectorAll('nav button')[idx]?.setAttribute('aria-current', 'true');
+  const asks = p.verdict.findings.filter(f => f.severity === 'ask'), stops = p.verdict.findings.filter(f => f.severity === 'block');
+  const rows = p.verdict.changes.map(c => {
+    const src = el('div', {className: 'why'});
+    const b = c.backing;
+    if (b.quote) src.append(el('mark', {className: b.status}, el('q', {textContent: b.quote})), b.note ? ' ' + b.note : '');
+    else if (b.note) src.append(b.status === 'missing' ? el('mark', {className: 'missing', textContent: b.note}) : b.note);
+    const row = el('dl', {className: 'change' + (String(c.after).length > 70 ? ' long' : ''), style: 'margin:0'}, el('dt', {textContent: c.label}), el('dd', {}, el('div', {className: 'was', textContent: c.before_text}), el('div', {className: 'now', textContent: c.after_text}), src));
+    row.onmouseenter = () => document.querySelectorAll(`.notes mark[data-f="${c.field}"]`).forEach(m => m.classList.add('on'));
+    row.onmouseleave = () => document.querySelectorAll('.notes mark.on').forEach(m => m.classList.remove('on'));
+    return row;
+  });
+  const left = el('section', {}, el('h3', {textContent: `The agent wants to change ${plural(rows.length, 'field')}`}), ...rows);
+  if (stops.length) left.append(...stops.map(f => el('div', {className: 'stop', textContent: f.say})));
+  if (asks.length) {
+    left.append(el('h3', {textContent: p.state === 'waiting' ? 'Tick each point once you have checked it' : 'Points raised', style: 'margin-top:22px'}));
+    for (const f of asks) {
+      const box = el('input', {type: 'checkbox', value: `${f.rule}:${f.field ?? ''}`, onchange: ready, disabled: p.state !== 'waiting', checked: p.state === 'approved'});
+      left.append(el('label', {className: 'ask'}, box, el('span', {}, f.say, f.approver ? el('small', {textContent: `Your policy names the ${f.approver} for this.`}) : null)));
+    }
+  }
+  if (p.earlier.length) {
+    const reasons = p.earlier.flatMap(e => e.reasons);
+    left.append(el('details', {open: true}, el('summary', {textContent: `Caught before it reached you: ${plural(reasons.length, 'mistake')}`}), el('ol', {}, ...reasons.map(r => el('li', {textContent: r})))));
+  }
+  const right = el('aside', {className: 'notes'});
+  for (const s of p.sources) right.append(el('h3', {textContent: s.name}), notes(s.text, p.verdict.changes));
+  if (!p.sources.length) right.append(el('h3', {textContent: 'No notes were given'}), el('p', {textContent: 'Without notes, the gate cannot confirm any value.'}));
+  $('#sheet').replaceChildren(el('h2', {textContent: p.company || 'New opportunity'}), el('p', {className: 'sub', textContent: `${p.title ? p.title + ', ' : ''}${p.opportunity || 'not created yet'}. AWS status: ${p.review_status || 'none'}. You asked: “${p.request}”`}), el('div', {className: 'cols'}, el('div', {}, left, p.state === 'waiting' ? signature(p) : signed(p)), right));
+  ready();
+  if (!keep && innerWidth < 760) $('#sheet').scrollIntoView();
+}
+
+function notes(text, changes) {
+  const hits = [];
+  for (const c of changes) if (c.backing.quote) { const q = c.backing.quote.replace(/^…|…$/g, ''), at = text.indexOf(q); if (at >= 0 && hits.every(h => at >= h.end || at + q.length <= h.at)) hits.push({at, end: at + q.length, c}) }
+  hits.sort((a, b) => a.at - b.at);
+  const pre = el('pre'); let from = 0;
+  for (const h of hits) { pre.append(text.slice(from, h.at)); const m = el('mark', {className: h.c.backing.status, textContent: text.slice(h.at, h.end)}); m.dataset.f = h.c.field; pre.append(m); from = h.end }
+  pre.append(text.slice(from).trimEnd()); return pre;
+}
+
+function signature(p) {
+  const name = el('input', {id: 'name', value: person, placeholder: 'Your full name', autocomplete: 'name', oninput: () => { person = name.value; try { localStorage.setItem('person', person) } catch {} ready() }});
+  const go = el('button', {className: 'go', textContent: 'Approve', disabled: true, onclick: () => decide(p.id, 'approve')});
+  const no = el('button', {textContent: 'Reject', onclick: () => { if (!$('#why')) { const box = el('div', {className: 'reject'}, el('label', {htmlFor: 'why', textContent: 'What should the agent know? It gets these words.'}), el('textarea', {id: 'why'})); form.append(box); $('#why').focus(); no.textContent = 'Send rejection' } else decide(p.id, 'reject') }});
+  const form = el('div', {className: 'sign'}, el('div', {}, el('label', {htmlFor: 'name', textContent: 'Signed'}), el('div', {className: 'line'}, name)), el('div', {className: 'act'}, go, no), el('p', {className: 'hint', id: 'hint'}));
+  form.dataset.blocked = p.blocked ? '1' : '';
+  return form;
+}
+function signed(p) {
+  const words = {approved: 'Approved', rejected: 'Rejected', failed: 'Approved, but the write failed', expired: 'Expired', sent_back: 'Sent back to the agent'}[p.state];
+  return el('div', {}, el('div', {className: 'signed', textContent: p.decided_by || ''}), el('p', {textContent: `${words}${p.decided_at ? ', ' + new Date(p.decided_at).toLocaleString() : ''}. ${p.result || ''}`}));
+}
+function ready() {
+  const go = $('.go'); if (!go) return;
+  const left = [...document.querySelectorAll('.ask input')].filter(b => !b.checked).length;
+  const blocked = $('.sign').dataset.blocked;
+  go.disabled = blocked || left || !person.trim();
+  const h = $('#hint'); h.className = 'hint';
+  h.textContent = blocked ? 'AWS would refuse this change, or your notes contradict it. Reject it and say what is right.' : left ? `Check ${plural(left, 'more point')} to approve.` : !person.trim() ? 'Write your name to approve.' : 'Approving writes this to Partner Central, then reads it back.';
+}
+async function decide(id, decision) {
+  const checked = [...document.querySelectorAll('.ask input:checked')].map(b => b.value);
+  document.querySelectorAll('.act button').forEach(b => b.disabled = true);
+  try { await api('/api/decide', {id, decision, person, checked, comment: $('#why')?.value || ''}); await load(id) }
+  catch (e) { await load(id); const h = $('#hint'); if (h) { h.className = 'hint bad'; h.textContent = e.message } }
+}
+load();
+</script>
+</body>
+</html>

@@ -1,0 +1,188 @@
+"""Talk to the Partner Central agents MCP server.
+
+Endpoint, service name, retry advice and message shapes follow
+https://docs.aws.amazon.com/partner-central/latest/developer-guide/mcp-tools-reference.md
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import time
+import urllib.error
+import urllib.request
+from typing import Any, Callable, Protocol
+
+from . import __version__
+
+ENDPOINT = "https://partnercentral-agents-mcp.us-east-1.api.aws/mcp"
+SERVICE, REGION = "partnercentral-agents-mcp", "us-east-1"
+PROTOCOL = "2025-03-26"
+
+
+class AgentError(RuntimeError):
+    def __init__(self, code: int, message: str) -> None:
+        super().__init__(f"{message} (code {code})")
+        self.code = code
+
+
+class Agent(Protocol):
+    def send(self, content: list[dict[str, Any]], session: str | None = None) -> dict[str, Any]: ...
+    def session(self, session: str) -> dict[str, Any]: ...
+
+
+def _sigv4(url: str, body: bytes, headers: dict[str, str], profile: str | None) -> dict[str, str]:
+    from botocore.auth import SigV4Auth
+    from botocore.awsrequest import AWSRequest
+    from botocore.session import Session
+
+    creds = Session(profile=profile).get_credentials()
+    if creds is None:
+        raise AgentError(-32001, "No AWS credentials found. Run 'aws configure' or set COUNTERSIGN_TOKEN")
+    request = AWSRequest(method="POST", url=url, data=body, headers=headers)
+    SigV4Auth(creds.get_frozen_credentials(), SERVICE, REGION).add_auth(request)
+    return dict(request.headers.items())
+
+
+class HttpAgent:
+    """JSON-RPC over HTTPS, signed with your AWS credentials or an OAuth token."""
+
+    def __init__(self, catalog: str = "Sandbox", url: str = ENDPOINT, *, token: str | None = None, profile: str | None = None,
+                 integrator: str = "Direct", sleep: Callable[[float], None] = time.sleep, timeout: float = 180) -> None:
+        if catalog not in ("Sandbox", "AWS"):
+            raise ValueError("catalog must be Sandbox or AWS")
+        self.catalog, self.url, self.profile = catalog, url, profile
+        self.token = token or os.environ.get("COUNTERSIGN_TOKEN")
+        self.integrator, self.sleep, self.timeout = integrator, sleep, timeout
+        self._id, self._ready, self._session_header = 0, False, None
+
+    # -- wire -----------------------------------------------------------------
+
+    def _post(self, payload: dict[str, Any]) -> dict[str, Any] | None:
+        body = json.dumps(payload).encode()
+        headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
+        if self._session_header:
+            headers["Mcp-Session-Id"] = self._session_header
+        if self.token:
+            headers["Authorization"] = f"Bearer {self.token}"
+        else:
+            headers = _sigv4(self.url, body, headers, self.profile)
+        request = urllib.request.Request(self.url, data=body, headers=headers, method="POST")
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout) as reply:
+                self._session_header = reply.headers.get("Mcp-Session-Id") or self._session_header
+                raw = reply.read().decode()
+                kind = reply.headers.get("Content-Type", "")
+        except urllib.error.HTTPError as e:
+            detail = e.read().decode(errors="replace")[:400]
+            try:
+                err = json.loads(detail)["error"]
+                raise AgentError(err["code"], err["message"]) from None
+            except (ValueError, KeyError, TypeError):
+                code = -32001 if e.code in (401, 403) else -32004 if e.code == 429 else -32603 if e.code >= 500 else -32600
+                raise AgentError(code, f"HTTP {e.code} from Partner Central: {detail}") from None
+        except urllib.error.URLError as e:
+            raise AgentError(-32603, f"Could not reach {self.url}: {e.reason}") from None
+        if not raw.strip():
+            return None
+        return self._last_event(raw, payload.get("id")) if "event-stream" in kind else json.loads(raw)
+
+    @staticmethod
+    def _last_event(raw: str, wanted: Any) -> dict[str, Any]:
+        final = None
+        for block in raw.replace("\r\n", "\n").split("\n\n"):
+            data = "\n".join(line[5:].lstrip() for line in block.split("\n") if line.startswith("data:"))
+            if data:
+                message = json.loads(data)
+                if message.get("id") == wanted and ("result" in message or "error" in message):
+                    final = message
+        if final is None:
+            raise AgentError(-32603, "The stream ended without a final answer")
+        return final
+
+    def _call(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
+        """AWS advises backoff for -32004 and up to three retries for -32603."""
+        for attempt in range(5):
+            self._id += 1
+            try:
+                reply = self._post({"jsonrpc": "2.0", "id": self._id, "method": method, "params": params}) or {}
+                if err := reply.get("error"):
+                    raise AgentError(err.get("code", -32603), err.get("message", "Unknown error"))
+                return reply.get("result", {})
+            except AgentError as e:
+                # A write must not run twice, so an approval is only retried when it was refused for rate.
+                approving = any(b.get("type") == "tool_approval_response" for b in params.get("arguments", {}).get("content", []))
+                tries = 4 if e.code == -32004 else 3 if e.code == -32603 and not approving else 0
+                if attempt >= tries:
+                    raise
+                self.sleep(2**attempt)
+        raise AssertionError("unreachable")
+
+    def _start(self) -> None:
+        if not self._ready:
+            self.info = self._call("initialize", {
+                "protocolVersion": PROTOCOL, "capabilities": {},
+                "clientInfo": {"name": "countersign", "version": __version__, "integrator": self.integrator, "sourceProduct": "Countersign"},
+            })
+            try:
+                self._post({"jsonrpc": "2.0", "method": "notifications/initialized"})
+            except AgentError:
+                pass  # a notification has no answer, and some servers refuse it
+            self._ready = True
+
+    def _tool(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        self._start()
+        return self._call("tools/call", {
+            "name": name, "arguments": {**arguments, "catalog": self.catalog},
+            "_meta": {"integrator": self.integrator, "sourceProduct": "Countersign"},
+        })
+
+    # -- what the gate uses -----------------------------------------------------
+
+    def tools(self) -> list[str]:
+        self._start()
+        return [t["name"] for t in self._call("tools/list", {}).get("tools", [])]
+
+    def send(self, content: list[dict[str, Any]], session: str | None = None) -> dict[str, Any]:
+        arguments: dict[str, Any] = {"content": content}
+        if session:
+            arguments["sessionId"] = session
+        return unwrap(self._tool("sendMessage", arguments))
+
+    def session(self, session: str) -> dict[str, Any]:
+        result = self._tool("getSession", {"sessionId": session})
+        for block in result.get("content", []):
+            if block.get("type") == "text":
+                try:
+                    return json.loads(block["text"])
+                except ValueError:
+                    return {"text": block["text"]}
+        return result
+
+
+def unwrap(result: dict[str, Any]) -> dict[str, Any]:
+    """Return {sessionId, status, content} whether or not the server nested them.
+
+    The documented examples put sessionId and status beside content. Some MCP
+    servers instead send the whole object as JSON inside one text block.
+    """
+    if "status" not in result:
+        for block in result.get("content", []):
+            if block.get("type") == "text" and block.get("text", "").lstrip().startswith("{"):
+                try:
+                    inner = json.loads(block["text"])
+                except ValueError:
+                    continue
+                if isinstance(inner, dict) and "content" in inner:
+                    return unwrap({**result, **inner})
+    meta = result.get("_meta") or {}
+    waiting = any(b.get("type") == "tool_approval_request" for b in result.get("content", []))
+    return {
+        "sessionId": result.get("sessionId") or meta.get("sessionId"),
+        "status": result.get("status") or ("requires_approval" if waiting else "error" if result.get("isError") else "complete"),
+        "content": result.get("content", []),
+    }
+
+
+def text_of(reply: dict[str, Any]) -> str:
+    return "\n".join(b.get("text", "") for b in reply.get("content", []) if b.get("type") == "text").strip()

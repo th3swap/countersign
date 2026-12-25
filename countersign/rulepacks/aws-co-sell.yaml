@@ -1,0 +1,173 @@
+# What AWS documents about co-sell opportunities, written as data.
+# Every rule names the page it comes from. "block" means Partner Central would refuse the
+# write or the value contradicts the notes; "ask" means a person has to decide.
+name: aws-co-sell
+version: 1
+checked_on: 2026-12-25
+sdk_checked: botocore 1.45.8
+sources:
+  updates: https://docs.aws.amazon.com/partner-central/latest/developer-guide/working-with-opportunity-updates.html
+  model: https://docs.aws.amazon.com/partner-central/latest/APIReference/API_UpdateOpportunity.html
+
+locks:
+  - id: lock.in_review
+    review_status: [Submitted, In review]
+    all_fields: true
+    final: true
+    source: updates
+    say: AWS is reviewing this opportunity, so Partner Central refuses every update until the review ends.
+  - id: lock.action_required
+    review_status: [Action Required]
+    only_fields: [city, country, postal_code, state, street, website, target_close_date, monthly_spend, currency, business_problem, partner_ref]
+    source: updates
+    say: AWS reopened only some fields for correction, and {field} is not one of them.
+  - id: lock.approved
+    review_status: [Approved]
+    locked_fields: [country, postal_code, industry, website, business_problem, partner_ref, title]
+    source: updates
+    say: "{field} cannot change once AWS has approved the opportunity."
+
+lengths:
+  title: [0, 255]
+  next_steps: [0, 255]
+  comments: [1, 255]
+  business_problem: [20, 2000]
+  website: [4, 255]
+
+currencies: [USD, EUR]
+
+enums:
+  stage:
+      - "Prospect"
+      - "Qualified"
+      - "Technical Validation"
+      - "Business Validation"
+      - "Committed"
+      - "Launched"
+      - "Closed Lost"
+  closed_lost_reason:
+      - "Customer Deficiency"
+      - "Delay / Cancellation of Project"
+      - "Legal / Tax / Regulatory"
+      - "Lost to Competitor - Google"
+      - "Lost to Competitor - Microsoft"
+      - "Lost to Competitor - SoftLayer"
+      - "Lost to Competitor - VMWare"
+      - "Lost to Competitor - Other"
+      - "No Opportunity"
+      - "On Premises Deployment"
+      - "Partner Gap"
+      - "Price"
+      - "Security / Compliance"
+      - "Technical Limitations"
+      - "Customer Experience"
+      - "Other"
+      - "People/Relationship/Governance"
+      - "Product/Technology"
+      - "Financial/Commercial"
+  delivery_models:
+      - "SaaS or PaaS"
+      - "BYOL or AMI"
+      - "Managed Services"
+      - "Professional Services"
+      - "Resell"
+      - "Other"
+  sales_activities:
+      - "Initialized discussions with customer"
+      - "Customer has shown interest in solution"
+      - "Conducted POC / Demo"
+      - "In evaluation / planning stage"
+      - "Agreed on solution to Business Problem"
+      - "Completed Action Plan"
+      - "Finalized Deployment Need"
+      - "SOW Signed"
+  competitor:
+      - "Oracle Cloud"
+      - "On-Prem"
+      - "Co-location"
+      - "Akamai"
+      - "AliCloud"
+      - "Google Cloud Platform"
+      - "IBM Softlayer"
+      - "Microsoft Azure"
+      - "Other- Cost Optimization"
+      - "No Competition"
+      - "*Other"
+  primary_needs:
+      - "Co-Sell - Architectural Validation"
+      - "Co-Sell - Business Presentation"
+      - "Co-Sell - Competitive Information"
+      - "Co-Sell - Pricing Assistance"
+      - "Co-Sell - Technical Consultation"
+      - "Co-Sell - Total Cost of Ownership Evaluation"
+      - "Co-Sell - Deal Support"
+      - "Co-Sell - Support for Public Tender / RFx"
+  industry:
+      - "Aerospace"
+      - "Agriculture"
+      - "Automotive"
+      - "Computers and Electronics"
+      - "Consumer Goods"
+      - "Education"
+      - "Energy - Oil and Gas"
+      - "Energy - Power and Utilities"
+      - "Financial Services"
+      - "Gaming"
+      - "Government"
+      - "Healthcare"
+      - "Hospitality"
+      - "Life Sciences"
+      - "Manufacturing"
+      - "Marketing and Advertising"
+      - "Media and Entertainment"
+      - "Mining"
+      - "Non-Profit Organization"
+      - "Professional Services"
+      - "Real Estate and Construction"
+      - "Retail"
+      - "Software and Internet"
+      - "Telecommunications"
+      - "Transportation and Logistics"
+      - "Travel"
+      - "Wholesale and Distribution"
+      - "Other"
+  use_case:
+      - "AI Machine Learning and Analytics"
+      - "Archiving"
+      - "Big Data: Data Warehouse/Data Integration/ETL/Data Lake/BI"
+      - "Blockchain"
+      - "Business Applications: Mainframe Modernization"
+      - "Business Applications & Contact Center"
+      - "Business Applications & SAP Production"
+      - "Centralized Operations Management"
+      - "Cloud Management Tools"
+      - "Cloud Management Tools & DevOps with Continuous Integration & Continuous Delivery (CICD)"
+      - "Configuration, Compliance & Auditing"
+      - "Connected Services"
+      - "Containers & Serverless"
+      - "Content Delivery & Edge Services"
+      - "Database"
+      - "Edge Computing/End User Computing"
+      - "Energy"
+      - "Enterprise Governance & Controls"
+      - "Enterprise Resource Planning"
+      - "Financial Services"
+      - "Healthcare and Life Sciences"
+      - "High Performance Computing"
+      - "Hybrid Application Platform"
+      - "Industrial Software"
+      - "IOT"
+      - "Manufacturing, Supply Chain and Operations"
+      - "Media & High performance computing (HPC)"
+      - "Migration/Database Migration"
+      - "Monitoring, logging and performance"
+      - "Monitoring & Observability"
+      - "Networking"
+      - "Outpost"
+      - "SAP"
+      - "Security & Compliance"
+      - "Storage & Backup"
+      - "Training"
+      - "VMC"
+      - "VMWare"
+      - "Web development & DevOps"
