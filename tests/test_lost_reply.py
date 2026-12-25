@@ -184,6 +184,18 @@ def test_an_approval_lost_by_the_older_version_is_not_sent_again(gate, sim, wait
     assert done["state"] == "approved" and line.approvals == 0
 
 
+def test_an_old_record_beside_a_new_queue_is_not_mistaken_for_a_lost_answer(sim, waiting, gate, tmp_path):
+    gate.decide(waiting["id"], "approve", "Asha Rao")
+    (tmp_path / "queue.db").unlink()  # proposals are numbered from 1 again, the record goes on
+    fresh = Gate(sim, sim, tmp_path, today=TODAY)
+    row = sim.rows["O1000002"]
+    p = fresh.ask(row["request"], [Source("n", row["notes"])], opportunity="O1000002").proposals[0]
+    while p["id"] < waiting["id"]:
+        p = fresh.ask(row["request"], [Source("n", row["notes"])], opportunity="O1000002").proposals[0]
+    before = len(sim.writes)
+    assert fresh.decide(p["id"], "approve", "Asha Rao")["result"] == "Written and read back." and len(sim.writes) == before + 1
+
+
 # ------------------------------------------------------------- over a real connection
 
 

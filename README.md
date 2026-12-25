@@ -97,7 +97,7 @@ Known gaps: "The Dublin office is live" reads as a finished launch, a budget app
 
 ```bash
 pip install -e ".[dev]"
-pytest                        # 113 tests, including the real tool server and signed HTTP requests
+pytest                        # 114 tests, including the real tool server and signed HTTP requests
 python bench/run.py           # planted mistakes
 python bench/hard.py fresh.yaml --show
 ```

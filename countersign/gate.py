@@ -273,8 +273,8 @@ class Gate:
         """Version 0.1.0 left a proposal waiting when the answer to its approval was lost. Its record still shows it."""
         by = ""
         for r in self.ledger.rows():
-            if r["proposal"] == proposal and r["event"] in ("approved", "decision not taken"):
-                by = r["actor"] if r["event"] == "approved" else ""
+            if r["proposal"] == proposal and r["event"] in ("proposed", "approved", "decision not taken"):
+                by = r["actor"] if r["event"] == "approved" else ""  # "proposed" starts afresh: a new queue.db counts from 1 again
         return by
 
     def _fingerprint(self, p: dict[str, Any]) -> None:
