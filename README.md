@@ -11,7 +11,7 @@ Countersign sits between the agent and that click. It checks each proposed value
 ## Try it in two minutes, without an AWS account
 
 ```bash
-git clone https://github.com/YOUR-ACCOUNT/countersign && cd countersign
+git clone https://github.com/th3swap/countersign && cd countersign
 pip install -e .
 countersign demo
 ```
