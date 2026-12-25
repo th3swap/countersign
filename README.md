@@ -12,9 +12,12 @@ Countersign sits between the agent and that click. It checks each proposed value
 
 ```bash
 git clone https://github.com/th3swap/countersign && cd countersign
+python3 -m venv .venv && source .venv/bin/activate
 pip install -e .
 countersign demo
 ```
+
+You need Python 3.11 or newer. On Windows, use `py -m venv .venv` and then `.venv\Scripts\activate` for the second line.
 
 The demo uses invented companies and a stand-in for Partner Central. Its agent makes scripted mistakes, so you can watch the gate catch them:
 
