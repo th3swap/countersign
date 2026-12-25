@@ -98,7 +98,7 @@ textarea{width:100%;min-height:74px;margin-top:8px;padding:8px 10px;border:1px s
   <p class="right" id="audit"></p>
 </header>
 <div class="desk">
-  <nav aria-label="Proposals"><h2>Waiting for you</h2><ul id="waiting"></ul><h2 id="doneh" hidden>Decided</h2><ul id="done"></ul></nav>
+  <nav aria-label="Proposals"><h2>Waiting for you</h2><ul id="waiting"></ul><h2 id="unclearh" hidden>Outcome not known</h2><ul id="unclear"></ul><h2 id="doneh" hidden>Decided</h2><ul id="done"></ul></nav>
   <main class="sheet" id="sheet" aria-live="polite"></main>
 </div>
 <script>
@@ -124,10 +124,12 @@ async function load(pick) {
   a.replaceChildren(state.audit.ok ? `Record: ${state.audit.text} ` : `Warning: ${state.audit.text} `);
   a.append(el('a', {href: '#', textContent: 'Download it', onclick: async ev => { ev.preventDefault(); const t = await (await fetch('/audit.csv', {headers: {'X-Countersign-Key': key}})).text(); el('a', {href: URL.createObjectURL(new Blob([t], {type: 'text/csv'})), download: 'countersign-record.csv'}).click() }}));
   const item = p => el('li', {}, el('button', {onclick: () => show(p.id), ariaCurrent: String(p.id === open)}, el('b', {textContent: p.company || p.opportunity || 'New opportunity'}), el('span', {textContent: p.fields.join(', ')}), badge(p)));
-  const badge = p => { const s = el('span', {className: 'q'}); if (p.state !== 'waiting') s.textContent = {approved: 'Approved by ', rejected: 'Rejected by ', failed: 'Not written. Asked by ', expired: 'Expired'}[p.state] + (p.decided_by || ''); else if (p.blocked) s.append(el('i', {textContent: 'Cannot be approved'})); else if (p.questions) s.append(el('i', {textContent: plural(p.questions, 'question')})); else s.textContent = 'Ready to sign'; return s };
-  open = pick ?? (state.waiting.some(p => p.id === open) ? open : state.waiting[0]?.id ?? null);
+  const badge = p => { const s = el('span', {className: 'q'}); if (p.state !== 'waiting') s.textContent = {approved: 'Approved by ', rejected: 'Rejected by ', failed: 'Not written. Asked by ', expired: 'Expired', unclear: 'Check again. Approved by '}[p.state] + (p.decided_by || ''); else if (p.blocked) s.append(el('i', {textContent: 'Cannot be approved'})); else if (p.questions) s.append(el('i', {textContent: plural(p.questions, 'question')})); else s.textContent = 'Ready to sign'; return s };
+  open = pick ?? (state.waiting.some(p => p.id === open) ? open : state.waiting[0]?.id ?? state.unclear[0]?.id ?? null);
   $('#waiting').replaceChildren(...state.waiting.map(item));
   if (!state.waiting.length) $('#waiting').append(el('li', {}, el('span', {textContent: 'Nothing is waiting.'})));
+  $('#unclearh').hidden = !state.unclear.length;
+  $('#unclear').replaceChildren(...state.unclear.map(item));
   $('#doneh').hidden = !state.done.length;
   $('#done').replaceChildren(...state.done.map(item));
   if (open) show(open, true); else $('#sheet').replaceChildren(el('p', {className: 'empty', textContent: 'Nothing is waiting for your signature. Ask the agent for an update, and its checked proposal will appear here.'}));
@@ -137,7 +139,7 @@ async function show(id, keep) {
   open = id;
   document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-current', 'false'));
   const p = await api('/api/proposal/' + id);
-  const idx = [...state.waiting, ...state.done].findIndex(x => x.id === id);
+  const idx = [...state.waiting, ...state.unclear, ...state.done].findIndex(x => x.id === id);
   document.querySelectorAll('nav button')[idx]?.setAttribute('aria-current', 'true');
   const asks = p.verdict.findings.filter(f => f.severity === 'ask'), stops = p.verdict.findings.filter(f => f.severity === 'block');
   const rows = p.verdict.changes.map(c => {
@@ -155,7 +157,7 @@ async function show(id, keep) {
   if (asks.length) {
     left.append(el('h3', {textContent: p.state === 'waiting' ? 'Tick each point once you have checked it' : 'Points raised', style: 'margin-top:22px'}));
     for (const f of asks) {
-      const box = el('input', {type: 'checkbox', value: `${f.rule}:${f.field ?? ''}`, onchange: ready, disabled: p.state !== 'waiting', checked: p.state === 'approved'});
+      const box = el('input', {type: 'checkbox', value: `${f.rule}:${f.field ?? ''}`, onchange: ready, disabled: p.state !== 'waiting', checked: p.state === 'approved' || p.state === 'unclear'});
       left.append(el('label', {className: 'ask'}, box, el('span', {}, f.say, f.approver ? el('small', {textContent: `Your policy names the ${f.approver} for this.`}) : null)));
     }
   }
@@ -189,11 +191,17 @@ function signature(p) {
   return form;
 }
 function signed(p) {
-  const words = {approved: 'Approved', rejected: 'Rejected', failed: 'Approved, but the write failed', expired: 'Expired', sent_back: 'Sent back to the agent'}[p.state];
-  return el('div', {}, el('div', {className: 'signed', textContent: p.decided_by || ''}), el('p', {textContent: `${words}${p.decided_at ? ', ' + new Date(p.decided_at).toLocaleString() : ''}. ${p.result || ''}`}));
+  const words = {approved: 'Approved', rejected: 'Rejected', failed: 'Approved, but the write failed', expired: 'Expired', sent_back: 'Sent back to the agent', unclear: 'Approved, outcome not known'}[p.state];
+  const again = p.state !== 'unclear' ? null : el('div', {className: 'act', style: 'margin-top:14px'}, el('button', {className: 'go', textContent: 'Check again', onclick: () => recheck(p.id)}));
+  return el('div', {}, el('div', {className: 'signed', textContent: p.decided_by || ''}), el('p', {textContent: `${words}${p.decided_at ? ', ' + new Date(p.decided_at).toLocaleString() : ''}. ${p.result || ''}`}), again, again && el('p', {className: 'hint', id: 'hint', textContent: 'This only reads the record. It does not send the approval again.'}));
+}
+async function recheck(id) {
+  $('.act button').disabled = true;
+  try { await api('/api/check', {id}); await load(id) }
+  catch (e) { await load(id); const h = $('#hint'); if (h) { h.className = 'hint bad'; h.textContent = e.message } }
 }
 function ready() {
-  const go = $('.go'); if (!go) return;
+  const go = $('.sign .go'); if (!go) return;
   const left = [...document.querySelectorAll('.ask input')].filter(b => !b.checked).length;
   const blocked = $('.sign').dataset.blocked;
   go.disabled = blocked || left || !person.trim();

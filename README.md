@@ -40,7 +40,7 @@ The demo uses invented companies and a stand-in for Partner Central. Its agent m
 3. When the agent answers `requires_approval`, Countersign reads the current record through the Selling API and checks every proposed value.
 4. A wrong draft is rejected with a numbered list of corrections, at most twice. AWS's `tool_approval_response` carries the message, so the agent can fix its own draft.
 5. What remains waits on the review page. Each open question needs a tick, and approval needs a name.
-6. On approval, Countersign reads the record again. If someone changed it in the meantime, you are asked to look again. After the write it reads the record back and reports anything that did not land. It also stores a fingerprint of AWS's own session history, which AWS deletes after 48 hours.
+6. On approval, Countersign reads the record again. If someone changed it in the meantime, you are asked to look again. After the write it reads the record back and reports anything that did not land. If AWS's answer gets lost on the way, it does not send the approval again. It reads the record and says what it found: approved, or outcome not known, with a button to check again. It also stores a fingerprint of AWS's own session history, which AWS deletes after 48 hours.
 
 ![Process](docs/process.svg)
 
@@ -63,7 +63,8 @@ countersign doctor                                   # checks credentials, agent
 countersign ask "Update this from my call" --notes call.txt --opportunity O1234567
 countersign serve                                    # opens the review page
 countersign sweep                                    # questions about late or thin deals
-countersign audit verify                             # proves the record was not edited
+countersign check 7                                  # reads the record again after a lost answer
+countersign audit verify                             # looks for edited, deleted or cut-off lines
 ```
 
 For Claude Code: `claude mcp add countersign -- countersign mcp`. The [skill](skills/countersign/SKILL.md) tells the assistant how to use it.
@@ -88,13 +89,15 @@ Known gaps: "The Dublin office is live" reads as a finished launch, a budget app
 - AWS publishes two forms of the agent's replies, one in its [Tools Reference](https://docs.aws.amazon.com/partner-central/latest/developer-guide/mcp-tools-reference.html) and one in its [sample client](https://github.com/aws-samples/partner-crm-integration-samples). Countersign reads both, in tests only. Which one the live agent sends is not confirmed.
 - The agent's parameter names are documented by example only. A name Countersign does not know is shown to you as unchecked and is never dropped.
 - The gate checks proposals against your notes. If the notes are wrong, the proposal will be too.
+- `audit verify` finds a line that was edited, deleted or cut from the end, by comparing `audit.jsonl` with a note in `queue.db`. Someone who may write to both files can redo both, and then it finds nothing. It prints the last fingerprint, so you can keep a copy somewhere else and compare.
+- After a lost answer, Countersign knows only what the record shows. A change that is not there yet may still arrive, so the outcome stays open until AWS closes the session after 48 hours. A new opportunity has no record to read back, so you have to look in Partner Central yourself.
 - The review page runs on your computer only. There is no shared queue for a team yet.
 
 ## Development
 
 ```bash
 pip install -e ".[dev]"
-pytest                        # 78 tests, including the real tool server and signed HTTP requests
+pytest                        # 113 tests, including the real tool server and signed HTTP requests
 python bench/run.py           # planted mistakes
 python bench/hard.py fresh.yaml --show
 ```

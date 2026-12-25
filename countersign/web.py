@@ -11,7 +11,7 @@ from importlib import resources
 from typing import Any
 
 from .fields import FIELDS, flatten_opportunity, show
-from .gate import SENT_BACK, WAITING, Gate, NotAllowed
+from .gate import SENT_BACK, UNCLEAR, WAITING, Gate, NotAllowed
 from .transport import AgentError
 
 
@@ -25,7 +25,8 @@ def state_of(gate: Gate) -> dict[str, Any]:
     ok, text = gate.ledger.verify()
     return {"catalog": getattr(gate.agent, "catalog", "Sandbox"), "simulated": type(gate.agent).__name__.startswith("Simulated"),
             "waiting": [_brief(p) for p in rows if p["state"] == WAITING],
-            "done": [_brief(p) for p in reversed(rows) if p["state"] not in (WAITING, SENT_BACK)][:20],
+            "unclear": [_brief(p) for p in rows if p["state"] == UNCLEAR],
+            "done": [_brief(p) for p in reversed(rows) if p["state"] not in (WAITING, SENT_BACK, UNCLEAR)][:20],
             "audit": {"ok": ok, "text": text}}
 
 
@@ -101,6 +102,8 @@ def serve(gate: Gate, port: int = 8770, key: str | None = None) -> tuple[Threadi
             try:
                 size = int(self.headers.get("Content-Length") or 0)
                 body = json.loads(self.rfile.read(min(size, 100_000)))
+                if self.path == "/api/check":
+                    return self._json(200, _brief(gate.check_again(int(body["id"]))))
                 if self.path != "/api/decide":
                     return self._json(404, {"error": "There is nothing at this address."})
                 p = gate.decide(int(body["id"]), str(body["decision"]), str(body.get("person", "")),

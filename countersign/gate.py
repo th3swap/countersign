@@ -3,6 +3,9 @@
     you  ->  agent  ->  gate  -> sent back to the agent with reasons (at most N times)
                              -> waiting for a person, with evidence for every value
     person approves  ->  record is read again  ->  agent writes  ->  record is read back
+                                                   no answer?   ->  record is read back, and what it shows decides
+
+An approval is sent once. If its answer is lost, the state is "unclear" until the record settles it.
 
 Nothing in this file can approve a write by itself. `decide` needs a named person,
 and the model-facing server (mcp_server.py) does not expose it.
@@ -28,6 +31,7 @@ from .transport import Agent, AgentError, text_of
 SESSION_HOURS = 48  # Partner Central agent sessions expire 48 hours after they start.
 
 WAITING, SENT_BACK, APPROVED, REJECTED, FAILED, EXPIRED = "waiting", "sent_back", "approved", "rejected", "failed", "expired"
+UNCLEAR = "unclear"  # The approval was sent, and it is not known yet whether the change went through.
 
 
 class NotAllowed(RuntimeError):
@@ -49,7 +53,7 @@ class Gate:
         self.ledger = Ledger(self.home / "audit.jsonl")
         self._today = today
         self._lock = threading.RLock()
-        self._db = sqlite3.connect(self.home / "queue.db", check_same_thread=False)
+        self._db = sqlite3.connect(self.home / "queue.db", timeout=30, check_same_thread=False)
         self._db.row_factory = sqlite3.Row
         self._db.execute(
             """create table if not exists proposals(
@@ -150,17 +154,23 @@ class Gate:
             person = person.strip()
             if not person:
                 raise NotAllowed("Write your name first. The record has to show who decided.")
+            if p["state"] == UNCLEAR:
+                raise NotAllowed("This approval was already sent, and its outcome is not known yet. Check again instead. Countersign never sends an approval twice.")
             if p["state"] != WAITING:
                 raise NotAllowed(f"This proposal is already {p['state'].replace('_', ' ')}.")
+            if by := self._sent_before(proposal):
+                self._claim(p, UNCLEAR, by, "", "")
+                return self._look(p, f"{by} approved this earlier and the answer was lost, so nothing was sent now")
             if p["expires_in_hours"] <= 0:
                 self._update(proposal, state=EXPIRED)
                 self.ledger.add("gate", "expired", proposal)
                 raise NotAllowed("Partner Central closed this session after 48 hours. Ask the agent again.")
             if decision == "reject":
                 reason = comment.strip() or "A person rejected this change."
-                reply = self.agent.send([_answer(p, "reject", reason)], p["session"])
-                self._close(proposal, REJECTED, person, reason, text_of(reply))
-                self._fingerprint(p)
+                reply, lost = self._decided(p, REJECTED, person, reason, _answer(p, "reject", reason), comment=reason)
+                self._update(proposal, result="Nothing was approved. No clear answer came, so the agent may not have your reason." if lost else text_of(reply))
+                if not lost:
+                    self._fingerprint(p)
                 return self.get(proposal)
             if decision != "approve":
                 raise NotAllowed("Choose approve or reject.")
@@ -178,17 +188,94 @@ class Gate:
             if open_:
                 raise NotAllowed(f"Tick the {len(open_)} open question{'s' if len(open_) > 1 else ''} first.")
 
-            self.ledger.add(person, "approved", proposal, ticked=checked or [], comment=comment)
-            reply = self.agent.send([_answer(p, "approve")], p["session"])
+            self._update(proposal, verdict=_js(verdict.as_dict()))
+            p = self.get(proposal)
+            reply, lost = self._decided(p, UNCLEAR, person, comment, _answer(p, "approve"), ticked=checked or [], comment=comment)
+            if lost:
+                return self._look(p, "No clear answer came after the approval")
             if reply["status"] == "error":
-                self._close(proposal, FAILED, person, comment, text_of(reply) or "Partner Central refused the write.", log=False)
+                self._update(proposal, state=FAILED, result=text_of(reply) or "Partner Central refused the write.")
                 self.ledger.add("agent", "write failed", proposal, text=text_of(reply))
                 return self.get(proposal)
-            problems = self._read_back(p, verdict)
-            self._close(proposal, FAILED if problems else APPROVED, person, comment, "; ".join(problems) or "Written and read back.", log=False)
-            self.ledger.add("gate", "read back", proposal, ok=not problems, problems=problems)
+            return self._look(p)
+
+    def check_again(self, proposal: int) -> dict[str, Any]:
+        """Read the record once more after an approval whose outcome is unclear. This sends nothing to the agent."""
+        with self._lock:
+            p = self.get(proposal)
+            if p["state"] != UNCLEAR:
+                raise NotAllowed(f"There is nothing to check: this proposal is {p['state'].replace('_', ' ')}.")
+            return self._look(p, "Checked again")
+
+    def _decided(self, p: dict[str, Any], state: str, person: str, reason: str, answer: dict[str, Any], **data: Any) -> tuple[dict[str, Any], str]:
+        """Record a decision and send it once. Returns the reply, or why it is not known whether the decision arrived.
+
+        The state changes before anything goes out, so neither a crash nor a second program can send it again.
+        """
+        self._claim(p, state, person, reason, "Countersign stopped while this was being sent. Check again." if state == UNCLEAR else "")
+        word = "approved" if answer["decision"] == "approve" else "rejected"
+        try:
+            self.ledger.add(person, word, p["id"], **data)
+        except Exception:
+            self._release(p["id"])  # what cannot be recorded is not sent
+            raise
+        try:
+            return self.agent.send([answer], p["session"]), ""
+        except AgentError as e:
+            if not e.unsure:  # a clear no, so the person can decide again
+                self.ledger.add("agent", "decision not taken", p["id"], why=str(e))
+                self._release(p["id"])
+                raise
+            lost = str(e)
+        except Exception as e:  # an agent that reports a timeout or a cut line in its own way
+            lost = f"{type(e).__name__} {e}".strip()
+        self.ledger.add("gate", "answer lost", p["id"], why=lost)
+        return {}, lost
+
+    def _look(self, p: dict[str, Any], lost: str = "") -> dict[str, Any]:
+        """Set the state from what the record holds now. `lost` says why the agent's own answer is missing."""
+        wanted = [(c["field"], c["after"]) for c in p["verdict"]["changes"]] or list(read_parameters(p["params"])[1].items())
+        unread = f" Not read back: {', '.join(p['unmapped'])}." if p["unmapped"] else ""
+        try:
+            problems = self._read_back(p["opportunity"], wanted)
+        except Exception as e:
+            state, problems = UNCLEAR, [f"the record could not be read ({type(e).__name__})"]
+            result = f"{lost or 'The agent answered'}, but the record could not be read. The change may have gone through. Check again."
+        else:
+            seen = bool(p["opportunity"] and wanted)
+            missing = "; ".join(problems)
+            if not lost:
+                state = FAILED if problems else APPROVED
+                result = missing or ("Written and read back." if seen else "The agent says it is done. There was no value to read back.") + unread
+            elif not seen:
+                state, result = UNCLEAR, f"{lost}. There is no value to compare, so Countersign cannot see whether it went through. Look in Partner Central."
+            elif not problems:
+                state, result = APPROVED, f"{lost}. The record holds the approved values.{unread}"
+            elif p["expires_in_hours"] <= 0:
+                state, result = FAILED, f"{lost}. Partner Central has closed the session, and the change is not there: {missing}."
+            else:
+                state, result = UNCLEAR, f"{lost}. The change is not there now: {missing}. It may still arrive, so check again."
+        self._update(p["id"], state=state, result=result)
+        self.ledger.add("gate", "outcome unclear" if state == UNCLEAR else "read back", p["id"], ok=state == APPROVED, problems=problems)
+        if state != UNCLEAR:
             self._fingerprint(p)
-            return self.get(proposal)
+        return self.get(p["id"])
+
+    def _claim(self, p: dict[str, Any], state: str, person: str, comment: str, result: str, **values: Any) -> None:
+        """Take a waiting proposal for this decision. Only one program can."""
+        if not self._update(p["id"], WAITING, state=state, decided_by=person, decided_at=_now(), comment=comment, result=result, **values):
+            raise NotAllowed("This was decided in another window at the same moment. Reload the list.")
+
+    def _release(self, proposal: int) -> None:
+        self._update(proposal, state=WAITING, decided_by=None, decided_at=None, comment=None, result=None)
+
+    def _sent_before(self, proposal: int) -> str:
+        """Version 0.1.0 left a proposal waiting when the answer to its approval was lost. Its record still shows it."""
+        by = ""
+        for r in self.ledger.rows():
+            if r["proposal"] == proposal and r["event"] in ("approved", "decision not taken"):
+                by = r["actor"] if r["event"] == "approved" else ""
+        return by
 
     def _fingerprint(self, p: dict[str, Any]) -> None:
         """Tie our record to AWS's own session history, which AWS deletes after 48 hours."""
@@ -208,12 +295,11 @@ class Gate:
         _flag_empty(verdict, p["tool"])
         return verdict
 
-    def _read_back(self, p: dict[str, Any], verdict: Verdict) -> list[str]:
-        if not p["opportunity"]:
+    def _read_back(self, opportunity: str | None, wanted: list[tuple[str, Any]]) -> list[str]:
+        if not opportunity:
             return []
-        after = flatten_opportunity(self.records.get(p["opportunity"]))
-        return [f"{FIELDS[c.field].label} should be {show(c.field, c.after)} but reads {show(c.field, after.get(c.field))}"
-                for c in verdict.changes if not same_value(c.field, after.get(c.field), c.after)]
+        after = flatten_opportunity(self.records.get(opportunity))
+        return [f"{FIELDS[f].label} should be {show(f, v)} but reads {show(f, after.get(f))}" for f, v in wanted if not same_value(f, after.get(f), v)]
 
     # -------------------------------------------------------------- the queue
 
@@ -234,16 +320,13 @@ class Gate:
         sql, args = ("select id from proposals where state=? order by id", (state,)) if state else ("select id from proposals order by id", ())
         return [self.get(r["id"]) for r in self._db.execute(sql, args).fetchall()]
 
-    def _update(self, proposal: int, **values: Any) -> None:
+    def _update(self, proposal: int, only_if: str | None = None, **values: Any) -> bool:
+        """Change a proposal. With `only_if`, nothing changes unless it is still in that state."""
         with self._lock:
             sets = ",".join(f"{k}=?" for k in values)
-            self._db.execute(f"update proposals set {sets} where id=?", (*values.values(), proposal))
+            cur = self._db.execute(f"update proposals set {sets} where id=? and (? is null or state=?)", (*values.values(), proposal, only_if, only_if))
             self._db.commit()
-
-    def _close(self, proposal: int, state: str, person: str, comment: str, result: str, log: bool = True) -> None:
-        self._update(proposal, state=state, decided_by=person, decided_at=_now(), comment=comment, result=result)
-        if log:
-            self.ledger.add(person, state, proposal, comment=comment)
+            return cur.rowcount == 1
 
 
 def _flag_empty(verdict: Verdict, tool: str) -> None:

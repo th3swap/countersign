@@ -1,6 +1,6 @@
 {
   "name": "countersign",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Checks every change the AWS Partner Central agent proposes against AWS's rules, your policy and your notes before a person approves it.",
   "author": { "name": "Swapnil Sagar, Synha Stochastics Private Limited" },
   "license": "Apache-2.0"

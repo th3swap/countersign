@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "countersign-partner-central"
-version = "0.1.0"
+version = "0.1.1"
 description = "A rule-checked approval gate for AWS Partner Central agents: every proposed change is checked against AWS's rules, your policy and your own notes before a person signs it."
 readme = "README.md"
 license = "Apache-2.0"

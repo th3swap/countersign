@@ -11,7 +11,7 @@ description: Update AWS Partner Central co-sell opportunities from call notes, e
    - what is waiting, with the current and proposed value of each field
    - each open question, word for word
    - how many drafts the gate sent back
-4. **Send the person to the review page to approve or reject.** You cannot approve, and should not offer to. Never say an opportunity is updated until `explain_proposal` shows the state `approved`.
+4. **Send the person to the review page to approve or reject.** You cannot approve, and should not offer to. Never say an opportunity is updated until `explain_proposal` shows the state `approved`. If the state is `unclear`, say that the outcome is not known, give the text in `outcome`, and ask the person to use Check again on the review page. Do not propose the same change again while it is open.
 5. If a question asks for something the notes do not say, ask the person, add their answer to the notes and call `propose_update` again.
 
 For "clean up my pipeline", call `pipeline_questions` and ask the owner those questions first. Their answers are the notes for step 1.

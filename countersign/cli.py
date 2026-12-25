@@ -13,7 +13,7 @@ from pathlib import Path
 
 from . import __version__
 from .fields import FIELDS, show
-from .gate import Gate, NotAllowed
+from .gate import UNCLEAR, Gate, NotAllowed
 from .rules import Rules, Source
 from .transport import ENDPOINT, AgentError, HttpAgent
 
@@ -135,6 +135,8 @@ def main(argv: list[str] | None = None) -> int:
         x.add_argument("--comment", default="")
         if name == "approve":
             x.add_argument("--checked", action="store_true", help="you have checked every open question")
+    x = sub.add_parser("check", help="read the record again after an approval whose answer was lost; sends nothing")
+    x.add_argument("proposal", type=int)
     sub.add_parser("sweep", help="list questions about stale or thin opportunities")
     sub.add_parser("doctor", help="check your connection to AWS")
     sub.add_parser("mcp", help="run as an MCP server for Claude, Kiro and others")
@@ -163,11 +165,17 @@ def main(argv: list[str] | None = None) -> int:
             for q in rows:
                 _print(q)
             print("" if rows else "Nothing is waiting.")
+            for q in gate.queue(UNCLEAR):
+                print(f"\n#{q['id']} {q['company'] or ''} unclear. {q['result'] or ''}\n   Run: countersign check {q['id']}")
         elif a.cmd in ("approve", "reject"):
             q = gate.get(a.proposal)
             ticks = [f"{f['rule']}:{f['field'] or ''}" for f in q["verdict"]["findings"] if f["severity"] == "ask"] if getattr(a, "checked", False) else []
             done = gate.decide(a.proposal, a.cmd, a.name, comment=a.comment, checked=ticks)
             print(f"#{done['id']} {done['state']}. {done['result'] or ''}")
+        elif a.cmd == "check":
+            done = gate.check_again(a.proposal)
+            print(f"#{done['id']} {done['state']}. {done['result'] or ''}")
+            return 1 if done["state"] == UNCLEAR else 0
         elif a.cmd == "sweep":
             from .sweep import sweep
 
@@ -181,6 +189,8 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 good, text = gate.ledger.verify()
                 print(text)
+                if good and (rows := gate.ledger.rows()):
+                    print(f"Line {rows[-1]['n']} has the fingerprint {rows[-1]['hash']}\nKeep a copy outside this folder. Someone who may write here could redo the whole record, and only your copy would show it.")
                 return 0 if good else 1
         elif a.cmd == "serve":
             from .web import serve

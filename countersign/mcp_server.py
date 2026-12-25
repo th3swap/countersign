@@ -28,6 +28,7 @@ def _plain(p: dict[str, Any]) -> dict[str, Any]:
                      "evidence": c["backing"]["quote"] or c["backing"]["note"]} for c in v["changes"]],
         "questions_for_a_person": [f["say"] for f in v["findings"] if f["severity"] == "ask"],
         "cannot_be_approved_because": [f["say"] for f in v["findings"] if f["severity"] == "block"],
+        "outcome": p["result"] or "",
     }
 
 

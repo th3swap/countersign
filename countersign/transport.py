@@ -6,8 +6,11 @@ https://docs.aws.amazon.com/partner-central/latest/developer-guide/mcp-tools-ref
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
+import socket
+import ssl
 import time
 import urllib.error
 import urllib.request
@@ -21,9 +24,19 @@ PROTOCOL = "2025-03-26"
 
 
 class AgentError(RuntimeError):
-    def __init__(self, code: int, message: str) -> None:
+    """The agent did not answer as asked. `unsure` means that it may have done the work even so."""
+
+    def __init__(self, code: int, message: str, *, unsure: bool | None = None) -> None:
         super().__init__(f"{message} (code {code})")
         self.code = code
+        self.unsure = code == -32603 if unsure is None else unsure
+
+
+class LostReply(AgentError):
+    """The request went out and no readable answer came back. Never sent again by itself."""
+
+    def __init__(self, why: str) -> None:
+        super().__init__(-32603, f"No answer came back: {why}", unsure=True)
 
 
 class Agent(Protocol):
@@ -66,7 +79,12 @@ class HttpAgent:
         if self.token:
             headers["Authorization"] = f"Bearer {self.token}"
         else:
-            headers = _sigv4(self.url, body, headers, self.profile)
+            try:
+                headers = _sigv4(self.url, body, headers, self.profile)
+            except AgentError:
+                raise
+            except Exception as e:  # nothing has been sent yet, for example when a sign-in has expired
+                raise AgentError(-32001, f"Could not sign the request: {e}") from e
         request = urllib.request.Request(self.url, data=body, headers=headers, method="POST")
         try:
             with urllib.request.urlopen(request, timeout=self.timeout) as reply:
@@ -74,18 +92,28 @@ class HttpAgent:
                 raw = reply.read().decode()
                 kind = reply.headers.get("Content-Type", "")
         except urllib.error.HTTPError as e:
-            detail = e.read().decode(errors="replace")[:400]
+            try:
+                detail = e.read().decode(errors="replace")[:400]
+            except (OSError, http.client.HTTPException):
+                detail = ""
             try:
                 err = json.loads(detail)["error"]
                 raise AgentError(err["code"], err["message"]) from None
             except (ValueError, KeyError, TypeError):
-                code = -32001 if e.code in (401, 403) else -32004 if e.code == 429 else -32603 if e.code >= 500 else -32600
+                code = -32001 if e.code in (401, 403) else -32004 if e.code == 429 else -32603 if e.code >= 500 or e.code == 408 else -32600
                 raise AgentError(code, f"HTTP {e.code} from Partner Central: {detail}") from None
         except urllib.error.URLError as e:
-            raise AgentError(-32603, f"Could not reach {self.url}: {e.reason}") from None
+            if isinstance(e.reason, (ConnectionRefusedError, socket.gaierror, ssl.SSLCertVerificationError)):
+                raise AgentError(-32603, f"Could not reach {self.url}: {e.reason}", unsure=False) from None
+            raise LostReply(str(e.reason)) from None
+        except (OSError, http.client.HTTPException) as e:  # a timeout, or the line was cut
+            raise LostReply(str(e) or type(e).__name__) from None
         if not raw.strip():
             return None
-        return self._last_event(raw, payload.get("id")) if "event-stream" in kind else json.loads(raw)
+        try:
+            return self._last_event(raw, payload.get("id")) if "event-stream" in kind else json.loads(raw)
+        except ValueError:
+            raise LostReply("the answer was not complete") from None
 
     @staticmethod
     def _last_event(raw: str, wanted: Any) -> dict[str, Any]:
@@ -112,7 +140,7 @@ class HttpAgent:
             except AgentError as e:
                 # A write must not run twice, so an approval is only retried when it was refused for rate.
                 approving = any(b.get("type") == "tool_approval_response" for b in params.get("arguments", {}).get("content", []))
-                tries = 4 if e.code == -32004 else 3 if e.code == -32603 and not approving else 0
+                tries = 0 if isinstance(e, LostReply) else 4 if e.code == -32004 else 3 if e.code == -32603 and not approving else 0
                 if attempt >= tries:
                     raise
                 self.sleep(2**attempt)
@@ -131,7 +159,11 @@ class HttpAgent:
             self._ready = True
 
     def _tool(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
-        self._start()
+        try:
+            self._start()
+        except AgentError as e:
+            e.unsure = False  # only the greeting failed, so this call never went out
+            raise
         return self._call("tools/call", {
             "name": name, "arguments": {**arguments, "catalog": self.catalog},
             "_meta": {"integrator": self.integrator, "sourceProduct": "Countersign"},
